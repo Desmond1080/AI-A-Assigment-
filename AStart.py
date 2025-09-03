@@ -1,222 +1,221 @@
 import heapq
-import copy 
+import copy
+import os
+import time
+import psutil
+import glob 
 
-"""calculate the h(n) value on the sudoku board"""
-def heuristic(board):
-    """calculate empty cells"""
-    count = 0
-    for i in range(9):
-        for j in range(9):
-            if board[i][j] == 0:
-                count += 1
-
-    return count
-
-"""validate sudoku board check number placing is valid or not"""
-def validate(board, row, column, num):
-    # check row number 
-    for i in range(9):
-        if board[row][i] == num:
-            return False 
-        
-    # check column 
-    for i in range(9):
-        if board[i][column] == num:
-            return False
-        
-    # check 3 x 3 box 
-    # // is used for rounding to the lowest value 
-    box_start_row = 3 * (row // 3)
-    box_start_column = 3 * (column // 3)
-    for i in range(3):
-        for j in range(3):
-            if board[box_start_row + i][box_start_column + j] == num:
-                return False
-    return True
-
-"""
-def propagate_constraints(board):
+class AStar:
+    def __init__(self):
+        self.count = 0
+        self.start_time = 0
+        self.start_memory = 0
     
-    Repeatedly fills in cells that have only one possible value.
-    Returns None if an contradiction is found (a cell with 0 options).
+    def read_sudoku_boards(self, folder_path):
+        boards = [] 
+
+        # get all .txt files in the folder 
+        txt_files = glob.glob(os.path.join(folder_path, '*.txt'))
+
+        for file_path in txt_files:
+            try:
+                with open(file_path, 'r') as file:
+                    board = []
+                    lines = file.readlines()
+                    for line in lines:
+                        # remove any whitespace and convert each character to integer 
+                        line = line.strip()
+                        if line: #skip empty lines 
+                            row = [int(char) for char in line if char.isdigit()]
+                            if len(row) == 9:
+                                board.append(row)
+
+                    if len(board) == 9:  # ensure having 9 rows 
+                        boards.append((os.path.basename(file_path), board))
+                    else:
+                        print(f"Warning: Board in file {file_path} does not have 9 rows.")
+            except Exception as e:
+                print(f"Error reading file {file_path}: {e}")
+
+        return boards
     
-    progress = True
-    while progress:
-        progress = False
+    def start_search(self):
+        """Start calculate the time and memory"""
+        self.start_time = time.time()
+        process = psutil.Process()
+        self.start_memory = process.memory_info().rss
+
+    def end_search(self):
+        """stop calculate the time and memory, return calculation"""
+        end_time = time.time()
+        process = psutil.Process()
+        end_memory = process.memory_info().rss  
+        time_used = end_time - self.start_time
+        memory_used = (end_memory - self.start_memory) / (1024*1024) # convert to MB 
+        return time_used, memory_used
+
+    """calculate the h(n) value on the sudoku board"""
+    def heuristic(self, board):
+        """calculate empty cells"""
+        count = 0
         for i in range(9):
             for j in range(9):
                 if board[i][j] == 0:
-                    valid_nums = []
-                    for num in range(1, 10):
-                        if validate(board, i, j, num):
-                            valid_nums.append(num)
-                    # Check for contradiction first!
-                    if len(valid_nums) == 0:
-                        return None  # This board is invalid
-                    if len(valid_nums) == 1:
-                        board[i][j] = valid_nums[0]
-                        progress = True
-    return board
+                    count += 1
+        return count
 
-
-def get_children(board):
-    print("=== GET_CHILDREN CALLED ===")
-    # Print the board state we're about to process
-    for i in range(9):
-        print(board[i])
-    print("---")
-
-    1. First, propagate constraints to fill in all naked singles.
-    new_board = copy.deepcopy(board)
-    new_board = propagate_constraints(new_board) # This simplifies the board in-place
-
-    if new_board is None:
-        print("Propagation found contradiction, pruning.")
-        return []
-
-    print("Board after propagation:")
-    for i in range(9):
-        print(new_board[i])
-    print("---")
-
-    if heuristic(new_board) == 0:
-        print("Propagation solved the board!")
-        return []
-
-    2. Then, find the MRV cell from the simplified board.
-    min_options = float('inf')
-    mrv_row, mrv_col = -1, -1
-    options_list = []
-
-    for i in range(9):
-        for j in range(9):
-            if new_board[i][j] == 0:
-                valid_nums = []
-                for num in range(1, 10):
-                    if validate(new_board, i, j, num):
-                        valid_nums.append(num)
-                if len(valid_nums) == 0:
-                    print(f"Contradiction at cell ({i},{j}), no valid numbers.")
-                    return []
-                num_options = len(valid_nums)
-                if num_options < min_options:
-                    min_options = num_options
-                    mrv_row, mrv_col = i, j
-                    options_list = valid_nums
-
-    print(f"MRV cell found at ({mrv_row},{mrv_col}) with options: {options_list}")
-    
-    3. Generate children by guessing for the MRV cell.
-    children = []
-    if mrv_row != -1:
-        for num in options_list:
-            child_board = copy.deepcopy(new_board)
-            child_board[mrv_row][mrv_col] = num
-            children.append(child_board)
-    
-    print(f"Generated {len(children)} children.")
-    print("========================")
-    return children
-"""
-
-# OLD get_children (without MRV)
-def get_children(board):
-    children = []
-    # find first empty cell (row-major order)
-    for i in range(9):
-        for j in range(9):
-            if board[i][j] == 0:
-                # try placing numbers 1-9
-                for num in range(1, 10):
-                    if validate(board, i, j, num):
-                        new_board = copy.deepcopy(board)
-                        new_board[i][j] = num
-                        children.append(new_board)
-                return children  # Return after finding the first empty cell
-    return children
-
-"""A* search algorithm for Sudoku"""
-def a_Star_Algorithm(initial_board):
-    #initialize open set 
-    open_set = []
-
-    # set g(n) value = 0
-    g_value = 0
-
-    # set h(n) value 
-    h_value = heuristic(initial_board)
-
-    #combine value 
-    f_value = g_value + h_value
-
-    #push initial state to the heap
-    #heap element is tuple : f_value, g_value, board
-    #use counter g_value as tie-breaker to avoid comparing if f_value is equal
-    heapq.heappush(open_set, (f_value, g_value, initial_board))
-
-    #initialize closed set 
-    closed_set = set()
-
-    while open_set:
-        print(f"Open Set: {len(open_set)}, Closed Set: {len(closed_set)}") # Add this line
-        #pop the state with lowest f value 
-        current_f_value, current_g_value, current_board = heapq.heappop(open_set)
-
-        #goal test : check if the puzzle solve h(n) ==0
-        if heuristic(current_board) == 0:
-            return current_board #return solve board 
+    """validate sudoku board check number placing is valid or not"""
+    def validate(self, board, row, column, num):
+        # check row number, check if the placing number is valid on the row 
+        for i in range(9):
+            if board[row][i] == num:
+                return False 
         
-        # convert the current board to a tuple 
-        board_tuple = tuple(tuple(row) for row in current_board)
-        if board_tuple in closed_set:
-            continue # skip the visited state 
-        closed_set.add(board_tuple)
+        # check column, check if the placing number is valid on the column 
+        for i in range(9):
+            if board[i][column] == num:
+                return False
+        
+        # check 3 x 3 box, check the placing number is valid on the box or not 
+        # // is used for rounding to the lowest value 
+        box_start_row = 3 * (row // 3) 
+        box_start_column = 3 * (column // 3)
+        for i in range(3):
+            for j in range(3):
+                if board[box_start_row + i][box_start_column + j] == num:
+                    return False
+        return True
 
-        #generate all possible next state 
-        children = get_children(current_board)
-        for child in children:
-            #calculate scores 
-            child_g_value = current_g_value + 1 #path cost increase 1 
-            child_h_value = heuristic(child)
-            child_f_value = child_g_value + child_h_value
+    #get the possible next states on the children 
+    def get_children(self, board):
+        children = []
+        # find first empty cell (row-major order) on the board
+        for i in range(9):
+            for j in range(9):
+                if board[i][j] == 0: # check if the cell is empty 
+                    # try placing numbers 1-9
+                    for num in range(1, 10):
+                        if self.validate(board, i, j, num):
+                            new_board = copy.deepcopy(board)
+                            new_board[i][j] = num
+                            children.append(new_board)
+                    return children  # Return after finding the first empty cell
+        return children
 
-            # push child to open set 
-            heapq.heappush(open_set, (child_f_value, child_g_value, child))
+    """A* search algorithm for Sudoku"""
+    def a_Star_Algorithm(self, initial_board):
+        # start calculation process 
+        self.start_search()
 
-    print("No solution found")
-    return None #return None if no solution found
+        #initialize open set 
+        open_set = []
 
-# test case 1
-initial_board = [
-    [0, 0, 0, 2, 6, 0, 7, 0, 1],
-    [6, 8, 0, 0, 7, 0, 0, 9, 0],
-    [1, 9, 0, 0, 0, 4, 5, 0, 0],
-    [8, 2, 0, 1, 0, 0, 0, 4, 0],
-    [0, 0, 4, 6, 0, 2, 9, 0, 0],
-    [0, 5, 0, 0, 0, 3, 0, 2, 8],
-    [0, 0, 9, 3, 0, 0, 0, 7, 4],
-    [0, 4, 0, 0, 5, 0, 0, 3, 6],
-    [7, 0, 3, 0, 1, 8, 0, 0, 0]
-]
+        # set g(n) value = 0
+        g_value = 0
 
-# test case 6
-initial_board_2 = [
-    [0, 2, 0, 0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 6, 0, 0, 0, 0, 3],
-    [0, 7, 4, 0, 8, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 3, 0, 0, 2],
-    [0, 8, 0, 0, 4, 0, 0, 1, 0],
-    [6, 0, 0, 5, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 1, 0, 7, 8, 0],
-    [5, 0, 0, 0, 0, 9, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0, 0, 4, 0]
-]
+        # set h(n) value 
+        h_value = self.heuristic(initial_board)
 
+        #combine value 
+        f_value = g_value + h_value
 
-solution = a_Star_Algorithm(initial_board)
+        #push initial state to the heap
+        #heap element is tuple : f_value, g_value, board
+        #use counter g_value as tie-breaker to avoid comparing if f_value is equal
+        heapq.heappush(open_set, (f_value, g_value, initial_board))
 
-if solution:
-    for row in solution:
-        print(row)
-else:
-    print("No solution found")
+        #initialize closed set 
+        closed_set = set()
+
+        while open_set:
+            #pop the state with lowest f value 
+            current_f_value, current_g_value, current_board = heapq.heappop(open_set)
+
+            #goal test : check if the puzzle solve h(n) ==0
+            if self.heuristic(current_board) == 0:
+                # stop the calculation and return result 
+                time_used, memory_used = self.end_search()
+                return current_board, time_used, memory_used #return solve board 
+        
+            # convert the current board to a tuple 
+            board_tuple = tuple(tuple(row) for row in current_board)
+            if board_tuple in closed_set:
+                continue # skip the visited state 
+            closed_set.add(board_tuple)
+
+            #generate all possible next state 
+            children = self.get_children(current_board)
+            for child in children:
+                #calculate scores 
+                child_g_value = current_g_value + 1 #path cost increase 1 
+                child_h_value = self.heuristic(child)
+                child_f_value = child_g_value + child_h_value
+
+                # push child to open set 
+                heapq.heappush(open_set, (child_f_value, child_g_value, child))
+    
+        # stop calculation 
+        time_used, memory_used = self.end_search()
+
+        print("No solution found")
+        return None, time_used, memory_used #return None if no solution found
+
+    def save_solution_to_file(self, solution, filename, solution_directory):
+        """
+        Saves the solution to a text file in the 'solutions' folder.
+        Creates the folder if it does not exist and overwrites the file if it exists.
+        """
+        # Create solutions directory if it doesn't exist
+        os.makedirs(solution_directory, exist_ok=True)
+        
+        # Create file path
+        solution_filename = f"solution_{filename}"
+        file_path = os.path.join(solution_directory, solution_filename)
+        
+        # Write only the solution to the file (no time/memory info)
+        with open(file_path, 'w') as file:
+            if solution:
+                for row in solution:
+                    file.write(" ".join(str(num) for num in row) + "\n")
+            else:
+                file.write("No solution found\n")
+
+def main():
+    #initialize a varible to start the solving process 
+    AStar_solver = AStar()
+
+    #define the paths 
+    test_data_directory = os.path.join(os.path.dirname(__file__), 'TestData')
+    solution_directory = os.path.join(os.path.dirname(__file__), 'solutions')
+
+    # Create the solution directory if it doesn't exist
+    os.makedirs(solution_directory, exist_ok=True)
+
+    # read all boards from the folder 
+    boards = AStar_solver.read_sudoku_boards(test_data_directory)
+
+    if not boards:
+        print("No valid Sudoku boards found in the folder.")
+        return 
+    
+    # solve each boards 
+    for filename, board in boards:
+        print(f"\nSolving..... {filename}")
+
+        #solve the board 
+        solution, time_used, memory_used = AStar_solver.a_Star_Algorithm(board)
+
+        #save the solution to the solution folder 
+        AStar_solver.save_solution_to_file(solution, filename, solution_directory)
+
+         # Print results to console
+        if solution:
+            print("Solution:")
+            for row in solution:
+                print(row)
+            print(f"Solved {filename} in {time_used:.4f} seconds, using {memory_used:.2f} MB")
+        else:
+            print(f"No solution found for {filename} in {time_used:.4f} seconds, using {memory_used:.2f} MB")
+
+if __name__ == "__main__":
+    main()

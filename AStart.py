@@ -10,6 +10,8 @@ class AStar:
         self.count = 0
         self.start_time = 0
         self.start_memory = 0
+        self.iterations_generated = 0
+        self.iterations_explored = 0
     
     def read_sudoku_boards(self, folder_path):
         boards = [] 
@@ -51,7 +53,7 @@ class AStar:
         process = psutil.Process()
         end_memory = process.memory_info().rss  
         time_used = end_time - self.start_time
-        memory_used = (end_memory - self.start_memory) / (1024*1024) # convert to MB 
+        memory_used = abs(end_memory - self.start_memory) / (1024*1024) # convert to MB 
         return time_used, memory_used
 
     """calculate the h(n) value on the sudoku board"""
@@ -96,7 +98,7 @@ class AStar:
                     # try placing numbers 1-9
                     for num in range(1, 10):
                         if self.validate(board, i, j, num):
-                            new_board = copy.deepcopy(board)
+                            new_board = copy.deepcopy(board) #create a new board state of copy 
                             new_board[i][j] = num
                             children.append(new_board)
                     return children  # Return after finding the first empty cell
@@ -106,6 +108,10 @@ class AStar:
     def a_Star_Algorithm(self, initial_board):
         # start calculation process 
         self.start_search()
+
+        #iterations counter 
+        self.iterations_generated = 0
+        self.iterations_explored = 0
 
         #initialize open set 
         open_set = []
@@ -123,6 +129,7 @@ class AStar:
         #heap element is tuple : f_value, g_value, board
         #use counter g_value as tie-breaker to avoid comparing if f_value is equal
         heapq.heappush(open_set, (f_value, g_value, initial_board))
+        self.iterations_generated += 1
 
         #initialize closed set 
         closed_set = set()
@@ -130,6 +137,7 @@ class AStar:
         while open_set:
             #pop the state with lowest f value 
             current_f_value, current_g_value, current_board = heapq.heappop(open_set)
+            self.iterations_explored += 1
 
             #goal test : check if the puzzle solve h(n) ==0
             if self.heuristic(current_board) == 0:
@@ -153,7 +161,8 @@ class AStar:
 
                 # push child to open set 
                 heapq.heappush(open_set, (child_f_value, child_g_value, child))
-    
+                self.iterations_generated += 1
+
         # stop calculation 
         time_used, memory_used = self.end_search()
 
@@ -213,6 +222,7 @@ def main():
             print("Solution:")
             for row in solution:
                 print(row)
+            print(f"A* Search: {AStar_solver.iterations_explored} states expanded, {AStar_solver.iterations_generated} states generated")
             print(f"Solved {filename} in {time_used:.4f} seconds, using {memory_used:.2f} MB")
         else:
             print(f"No solution found for {filename} in {time_used:.4f} seconds, using {memory_used:.2f} MB")

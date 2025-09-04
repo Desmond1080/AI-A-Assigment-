@@ -2,8 +2,9 @@ import heapq
 import copy
 import os
 import time
-import psutil
-import glob 
+import psutil 
+import glob #file pattern matching
+import tracemalloc #trace memory allocation
 
 class AStar:
     def __init__(self):
@@ -106,8 +107,9 @@ class AStar:
 
     """A* search algorithm for Sudoku"""
     def a_Star_Algorithm(self, initial_board):
-        # start calculation process 
-        self.start_search()
+        # start calculation process  
+        self.start_search() 
+        tracemalloc.start()
 
         #iterations counter 
         self.iterations_generated = 0
@@ -165,6 +167,7 @@ class AStar:
 
         # stop calculation 
         time_used, memory_used = self.end_search()
+        tracemalloc.stop()
 
         print("No solution found")
         return None, time_used, memory_used #return None if no solution found
@@ -217,15 +220,18 @@ def main():
         #save the solution to the solution folder 
         AStar_solver.save_solution_to_file(solution, filename, solution_directory)
 
+        AStar_solver.heuristic(board)
+
          # Print results to console
         if solution:
             print("Solution:")
             for row in solution:
                 print(row)
             print(f"A* Search: {AStar_solver.iterations_explored} states expanded, {AStar_solver.iterations_generated} states generated")
-            print(f"Solved {filename} in {time_used:.4f} seconds, using {memory_used:.2f} MB")
+            print(f"Solved {filename} in {time_used:.4f} seconds, using {memory_used:.4f} MB")
+            print(f"h(n) value of initial board: {AStar_solver.heuristic(board)}")
         else:
-            print(f"No solution found for {filename} in {time_used:.4f} seconds, using {memory_used:.2f} MB")
+            print(f"No solution found for {filename} in {time_used:.4f} seconds, using {memory_used:.4f} MB")
 
 if __name__ == "__main__":
     main()
